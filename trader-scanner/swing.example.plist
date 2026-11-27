@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Swing-trade alerts: 07:00 local time, Tuesday to Saturday. That is after the Mon-Fri US closes
+  and before the next open for a Mac east of New York (Europe, Istanbul). In the Americas pick a
+  time between 16:00 and 09:30 New York time instead.
+  NOT installed automatically. To install:
+    Replace /Users/YOU below with your home folder, mkdir -p ~/trading/logs, then:
+    cp swing.example.plist ~/Library/LaunchAgents/local.trading.swing-alerts.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.trading.swing-alerts.plist
+  Run once now:   launchctl kickstart -p gui/$(id -u)/local.trading.swing-alerts
+  Uninstall:      launchctl bootout gui/$(id -u)/local.trading.swing-alerts
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.trading.swing-alerts</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>/Users/YOU/.claude/skills/trader-scanner/swing.py</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/YOU/trading</string>
+
+    <!-- Weekday: 0 = Sunday ... 6 = Saturday -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>6</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+
+    <key>StandardOutPath</key>
+    <string>/Users/YOU/trading/logs/swing-alerts.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/YOU/trading/logs/swing-alerts.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>

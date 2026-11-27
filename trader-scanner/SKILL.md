@@ -12,6 +12,9 @@ description: >-
   "what is breaking out", "opening range breakouts", "scan for bull flags",
   "oversold stocks", "pre-market scan", "build my watchlist", "what should I
   look at today", or at the start of a trading day before /trader-news.
+  Also runs swing.py, a daily swing-trade pullback scan gated by a 5-year
+  per-ticker backtest that alerts to Telegram ("swing alerts", "swing
+  scan", "pullback in an uptrend").
 argument-hint: "[universe | daily | orb] [--at HH:MM]"
 ---
 
@@ -178,12 +181,49 @@ and GE a reclaim of the 20-day average, and BAC, MS, RIVN and PLUG oversold,
 as the reel did. On closes it also tags KO (breakout), RCL (flag) and PNC (an
 oversold bounce).
 
+## Swing alerts (swing.py)
+
+A once-a-day swing scan, run after the close (launchd: `swing.example.plist`,
+07:00 Tuesday to Saturday). It sends each signal to Telegram, or prints it with
+`--dry-run`.
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/swing.py" --dry-run                   # print, send nothing
+python3 "${CLAUDE_SKILL_DIR}/swing.py"                             # send to Telegram
+python3 "${CLAUDE_SKILL_DIR}/swing.py" --dry-run --symbols HAS,MDT
+```
+
+| step | rule |
+| --- | --- |
+| universe | `universe` above, minus ADRs, depositary shares and partnership units |
+| filters | close >= 10, 20-day average dollar volume >= 30M, ATR(14)/close <= 3 %, close > SMA200, SMA50 > SMA200 |
+| setup | close < SMA10 and RSI(3) < 20 (Wilder) |
+| plan | entry = last close (filled at the next open), stop = entry - 2 ATR, target = entry + 1.5 ATR, time stop = close of the 7th session, the entry day being day 1 |
+| gate | the same rule backtested on the ticker's own 5 years of daily bars (no tuning), 0.2 % round trip: trades >= 25, win rate >= 60 %, expectancy > 0 |
+| earnings | Nasdaq's date per ticker and its daily calendar: a report from the signal day to the time stop skips the ticker; no upcoming date adds CHECK EARNINGS |
+| delivery | one message per signal, at most 5, best expectancy first; one "no signals" message otherwise |
+
+Backtest exits: an open through the stop or target exits at that open; a bar
+that touches both counts as the stop; one trade at a time. Shares =
+min(max_loss_per_trade_usd / (entry - stop), budget / entry), from
+`trader/config.json`. Stage 1 prefilters on spark closes (20 a request, one
+year); stage 2 fetches 5-year v8 bars only for the few that pass. Bars are
+cached in `trader/cache/swing/` (a split forces a full refetch) and requests are
+spaced 0.5 s apart per host. On Nov 27 2026 the whole universe (5,554) took 3.5
+minutes cold and 2 seconds from the cache.
+
+`TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` come from `.env` in the working
+folder and are never printed; error messages are scrubbed of both.
+
+A backtest that passed is not a forecast. swing.py prints backtest statistics
+because they are its gate; the rule below on P&L figures is about scan.py.
+
 ## Rules
 
 - Say what was scanned: how many symbols, how many charts came back, how many
   were usable, and the time of the data.
 - Say "matched a rule", never "a buy", "a winner" or "a good trade".
-- Never print a P&L, a return or a profit figure.
+- Never print a P&L, a return or a profit figure (swing.py's backtest gate aside).
 - A hit is stale once the price has moved on. Re-run before acting on it.
 
 ## What it never does
